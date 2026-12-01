@@ -120,3 +120,88 @@ row the real-data check previously passed bit-for-bit.
 - [x] Re-run notes committed to `docs/` (this file).
 - [ ] Full real-data leaderboard re-derivation (`harness --check`) —
   **deferred** on bandwidth (second measurement recorded above).
+
+## 2026-12-01 — real-data `harness --check` EXECUTED (automation run)
+
+**Source.** Clean tarball of `main` at `62edf78` via codeload.github.com;
+installed with `pip install -e . --no-deps`.
+
+**Environment.** Python 3.12.12, CPU-only (2 cores), numpy 2.2.5,
+pandas 2.3.2, matplotlib 3.10.3, torch 2.8.0+cu128 — identical library
+versions to the 2026-11-20 and 2026-11-25 runs.
+
+### Data-free tier (reconfirmed, third independent run)
+
+| Check | Outcome |
+|---|---|
+| Data-free test suite (`python -m pytest -q`) | **34 passed / 0 failed**, 17.8 s |
+| Paper tables + figures (`tables.make_all`, `figures.make_all` on the clean copy) | **14/14 regenerated artifacts byte-identical**; whole `reports/` tree identical to the committed snapshot (19/19 files) |
+| Leaderboard internal consistency | summary re-derived from `leaderboard.csv` matches `leaderboard_summary.csv` exactly (24 rows, all derived columns, committed 4-decimal rounding) |
+
+### Real-data leaderboard re-derivation: executed, twice
+
+The bossdb per-IP throttle measured on 2026-11-25 (17–70 KB/s) was **gone**
+this run: a bounded re-probe measured ~2.4 MB/s aggregate, and the actual
+downloads sustained ~2.2–4.5 MB/s. The full real-data path therefore ran
+end-to-end for the first time since 2026-10-25:
+
+1. **Download + verification.** `node_data_v1.pkl` (294.6 MB) and
+   `edge_data_v1.pkl` (201.5 MB) fetched from the pinned release URL; both
+   SHA-256 digests match `EXPECTED_SHA256`
+   (`5a310585ccefcfb2…`, `efcd387233960026…`).
+2. **Dataset assembly.** Re-assembled from the verified release: 12,894
+   nodes, 8,128 edges, and every manifest field (row counts, QC stats,
+   labels, source digests) identical to the committed `data/manifest.json`.
+3. **Benchmark.** `harness --check` (seeds 0–2, 150 epochs, properties
+   gosi/osi/pref_ori) executed twice; second run wall time 77.3 s with the
+   dataset already assembled (the 2026-10-25 run recorded 375.9 s on
+   torch 2.14.1 / Python 3.11).
+
+### Outcome: check fails at the 5e-3 tolerance on one group's seed spread; every conclusion-relevant quantity reproduces
+
+The two sandbox runs agree with each other **exactly** (24 rows × 11
+columns identical at the committed 4-decimal rounding): the real-data
+benchmark is deterministic *within* an environment, mirroring the
+synthetic-control finding. Against the committed 2026-10-25 baseline
+(produced under Python 3.11, numpy 2.4.6, pandas 3.1.0, torch 2.14.1):
+
+- **22/24 rows pass on every metric column** at atol = 5e-3.
+- The 2 failing rows are a single underlying group — **features_mlp ×
+  pref_ori** (identical on both graphs because features_mlp is
+  graph-blind): its seed spread roughly doubles (`r2_std` 0.0110 vs
+  0.0053; `pearson_std` 0.0157 vs 0.0101) while its means move by only
+  0.0027 R² / 0.0002 Pearson. Across all 24 rows, max |diff| is 0.0027
+  for `r2_mean` and 0.0020 for `pearson_mean`.
+- The pre-registered quantity reproduces almost exactly: GNN wiring delta
+  (real − rewired null), fresh vs committed: gosi +0.0009 vs +0.0007,
+  osi −0.0036 vs −0.0027, pref_ori +0.0041 vs +0.0038; all 9
+  model × property deltas agree within 0.0009.
+
+**Interpretation.** The across-environment float-drift caveat previously
+characterized for the synthetic positive control also applies to the real
+leaderboard's per-seed point values at the ~1e-3–1e-2 scale; here it
+pushes one feature-baseline group's seed spread across the 5e-3 check
+tolerance. The paper's claims are unaffected: model ranking unchanged
+(features_mlp first on all three properties), the GNN does not beat the
+features-only baseline, the rewired-null deltas remain ≈ 0, and the
+pre-registered success criterion remains **not met** — the negative
+result stands. The committed numbers need no correction: they remain the
+measurement of record, and this section records the second environment's
+measurement alongside them. Recommendation to the scientific owner
+(unchanged in substance, now evidenced on real data): quote contrasts
+rather than absolute point values where feasible, and consider documenting
+`harness --check`'s atol as a within-environment guarantee or relaxing it
+for std-type columns across environments.
+
+### Acceptance-criteria status for issue #9
+
+- [x] Clean-checkout re-run reproduces versioned figures and tables —
+  reconfirmed byte-identical on a third independent run.
+- [x] Re-run notes committed to `docs/` (this file).
+- [ ] Full real-data leaderboard re-derivation (`harness --check`) —
+  **EXECUTED 2026-12-01** (twice; download, SHA-256 verification, dataset
+  assembly, and benchmark all completed). Outcome recorded above:
+  comparison fails at 5e-3 on one group's seed spread under
+  across-environment drift; all means and pre-registered contrasts
+  reproduce. Ticking this box (vs. amending the tolerance/wording first)
+  is the scientific owner's call.

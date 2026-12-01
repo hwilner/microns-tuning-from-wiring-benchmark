@@ -73,7 +73,7 @@ to find signal.
 | Results tables for the Paper 1 results package | **Done**: `python -m wiring_tuning.tables.make_all` regenerates Paper Tables 1–3 (CSV/MD/TeX) | issue #7 (closed) |
 | Draft manuscript outline for Paper 1 | **Done**: `docs/MANUSCRIPT_OUTLINE.md` (Paper 1 of 4; Papers 2–4 reuse this benchmark) | issue #8 (closed) |
 | Assemble results package and manuscript outline | All children done — awaiting scientific-owner review | issue #1 |
-| Reproducibility re-run of Paper 1 results | Open | issue #9 (Depends on #1) |
+| Reproducibility re-run of Paper 1 results | Open — real-data re-derivation executed 2026-12-01 (outcome recorded in `docs/REPRODUCIBILITY_RERUN.md`); owner review pending | issue #9 (Depends on #1) |
 | Make the benchmark reproducible and verify the downloaded release | **Done**: seeded model initialisation, SHA-256 verification of the release | issue #10 (closed) |
 | Make `harness --check` verify the committed leaderboard without destroying it | **Done**: read-only, non-vacuous reproduction check | issue #11 (closed) |
 | Align the documentation with the code and add CI | **Done**: null-model contract documented, CI runs the suite and the check | issue #12 (closed) |
@@ -90,11 +90,14 @@ python -m wiring_tuning.tables.make_all      # regenerate Paper Tables 1-3 (repo
 python -m wiring_tuning.figures.make_all     # regenerate Figures 1-2 (reports/figures/)
 ```
 
-Latest validation (2026-11-16): 34/34 data-free tests pass (Python 3.12, CPU,
+Latest validation (2026-12-01): 34/34 data-free tests pass (Python 3.12, CPU,
 torch 2.8.0), including byte-determinism tests for the paper tables and
-figures; the committed leaderboard was regenerated from the public
-MICrONS release and reproduces bit-for-bit from a fresh run; details in
-`docs/RESULTS.md` Tables 4–5.
+figures; the real-data harness was re-executed end-to-end from the public
+MICrONS release (SHA-256-verified) and reproduces bit-for-bit within an
+environment — across environments, per-seed point values drift at the
+~1e-3–1e-2 scale while all means and pre-registered null contrasts
+reproduce; details in `docs/RESULTS.md` Tables 4–5 and
+`docs/REPRODUCIBILITY_RERUN.md`.
 
 ## Keywords
 
