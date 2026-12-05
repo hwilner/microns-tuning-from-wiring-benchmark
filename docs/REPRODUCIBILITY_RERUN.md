@@ -205,3 +205,85 @@ for std-type columns across environments.
   across-environment drift; all means and pre-registered contrasts
   reproduce. Ticking this box (vs. amending the tolerance/wording first)
   is the scientific owner's call.
+
+## 2026-12-05 — fourth verification; real-data check re-executed (automation run)
+
+**Source.** Clean tarball of `main` at `9db35c4` via codeload.github.com;
+installed with `pip install -e . --no-deps`.
+
+**Environment.** Python 3.12.12, CPU-only (2 cores), numpy 2.2.5,
+pandas 2.3.2, matplotlib 3.10.3, torch 2.8.0+cu128 — identical library
+versions to the 2026-11-20, 2026-11-25, and 2026-12-01 runs.
+
+### Data-free tier (reconfirmed, fourth independent run)
+
+| Check | Outcome |
+|---|---|
+| Data-free test suite (`python -m pytest -q`) | **34 passed / 0 failed**, 48.4 s (measured under concurrent download load; the same suite runs in 17–21 s unloaded) |
+| Paper tables + figures (`tables.make_all`, `figures.make_all` on the clean copy) | **14/14 regenerated artifacts byte-identical**; whole `reports/` tree identical to the committed snapshot (19/19 files) |
+| Leaderboard internal consistency | summary re-derived from `leaderboard.csv` matches `leaderboard_summary.csv` exactly (24 rows × 11 columns, committed 4-decimal rounding) |
+
+### New integrity guard: committed figure byte-parity (this run's only code change)
+
+`tests/test_tables.py` has always asserted that regenerated tables match the
+committed CSV/MD/TeX byte-for-byte; `tests/test_figures.py` asserted only
+*determinism* (same bytes across renders and processes), so a generator
+change could have produced stable-but-different figures while the committed
+SVGs silently went stale — the parity of the committed figures was only ever
+checked by hand. This run adds
+`tests/test_figures.py::test_regeneration_is_byte_identical_to_committed`,
+mirroring the table guard: the full figure pipeline must reproduce the
+committed `reports/figures/*.svg` byte-for-byte, and the inventory must
+match exactly. Measured: suite now **35 passed / 0 failed**, 18.1 s; the new
+test **fails on a 1-byte perturbation** of a committed SVG (negative
+control, so the guard is provably able to fail). No figure, table, or
+benchmark number changed.
+
+### Real-data leaderboard re-derivation: executed again (fourth measurement)
+
+Bandwidth held again (measured 5.00 MB/s for `node_data_v1.pkl`, 294.6 MB in
+59 s; 5.26 MB/s for `edge_data_v1.pkl`, 201.5 MB in 38 s — vs.
+~2.2–4.5 MB/s on 2026-12-01 and the 17–70 KB/s throttle on 2026-11-25):
+
+1. **Download + verification.** Both release files' SHA-256 digests match
+   `EXPECTED_SHA256`.
+2. **Dataset assembly.** Re-assembled manifest **identical** to the
+   committed `data/manifest.json` (12,894 nodes, 8,128 edges, all QC
+   fields).
+3. **Benchmark.** `harness --check` executed twice (103.2 s including
+   assembly, then 76.5 s), plus two full (non-check) runs (75.6 s, 75.5 s)
+   whose `leaderboard.csv` / `leaderboard_summary.csv` are **byte-identical
+   to each other**.
+
+**Outcome: MISMATCH at atol = 5e-3 with the *identical signature* as
+2026-12-01.** Same 2 failing rows (features_mlp × pref_ori on both graphs:
+`r2_std` 0.0110 vs 0.0053 committed; `pearson_std` 0.0157 vs 0.0101); max
+|diff| across all 24 rows is 0.0027 (`r2_mean`) / 0.0020 (`pearson_mean`);
+GNN wiring deltas (real − rewired) fresh vs committed: gosi +0.0009 vs
++0.0007, osi −0.0036 vs −0.0027, pref_ori +0.0041 vs +0.0038 — all 9
+model × property deltas within 0.0009. Every printed value in the fresh
+summary also matches the 2026-12-01 fresh summaries at the committed
+rounding.
+
+**What the fourth measurement adds.** Within-environment determinism now
+holds *across days* (2026-12-01 and 2026-12-05, separate sandbox
+instances, same library image), and the across-environment drift signature
+is stable rather than stochastic: the same group's spread moves by the same
+amount. This strengthens — again without changing any committed number —
+the D1/D2 framing in `docs/OWNER_DECISIONS.md`: contrasts are the stable
+quantity across environments; per-seed point values and seed spreads are
+not.
+
+### Acceptance-criteria status for issue #9
+
+- [x] Clean-checkout re-run reproduces versioned figures and tables —
+  reconfirmed byte-identical on a fourth independent run.
+- [x] Re-run notes committed to `docs/` (this file).
+- [ ] Full real-data leaderboard re-derivation (`harness --check`) —
+  **EXECUTED 2026-12-01, re-executed 2026-12-05** (download, SHA-256
+  verification, dataset assembly, benchmark ×2 each date). Outcome:
+  comparison fails at 5e-3 on one group's seed spread under
+  across-environment drift, with a stable, characterized signature; all
+  means and pre-registered contrasts reproduce. Ticking this box (vs.
+  amending the tolerance/wording first) remains the scientific owner's
+  call — see `docs/OWNER_DECISIONS.md` (D1).
