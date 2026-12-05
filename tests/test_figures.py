@@ -3,9 +3,12 @@
 Core guarantees:
 1. Figures regenerate deterministically: two renders from the same
    committed artifacts are byte-identical.
-2. Figure 1's label-distribution input covers every neuron in the dataset
+2. Regenerated figures match the committed ``reports/figures/`` SVGs
+   byte-for-byte (the figure package cannot silently drift from the
+   committed artifacts).
+3. Figure 1's label-distribution input covers every neuron in the dataset
    manifest, and the generator refuses a truncated distribution table.
-3. Figure 2's null-control deltas are computed from paired seeds only;
+4. Figure 2's null-control deltas are computed from paired seeds only;
    a seed mismatch between real and rewired runs is an error, not a plot.
 """
 
@@ -73,6 +76,24 @@ def test_figures_deterministic_across_processes(staged_root):
     )
     for name, blob in expected.items():
         assert (staged_root / "reports" / "figures" / name).read_bytes() == blob
+
+
+def test_regeneration_is_byte_identical_to_committed(staged_root):
+    """Re-running make_all reproduces the committed figures byte-for-byte.
+
+    Mirrors ``tests/test_tables.py``: determinism alone does not protect the
+    committed artifacts — a generator change could produce stable but
+    different bytes while the committed SVGs silently go stale.
+    """
+    written = make_all_figures(staged_root)
+    committed = REPO_ROOT / "reports" / "figures"
+    assert {p.name for p in written} == {p.name for p in committed.glob("*.svg")}
+    for path in written:
+        ref = committed / path.name
+        assert ref.exists(), f"{ref.name} not committed"
+        assert path.read_bytes() == ref.read_bytes(), (
+            f"regenerated {ref.name} differs from the committed figure"
+        )
 
 
 def test_figure1_rejects_truncated_distributions(staged_root):
